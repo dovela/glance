@@ -2,16 +2,20 @@ package reader
 
 import (
 	"bufio"
-	"bytes"
 	"crypto/md5"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/mattn/go-runewidth"
 )
+
+const maxLineWidth = 80
 
 type TxtReader struct {
 	content  []string
@@ -23,45 +27,82 @@ func NewTxtReader() *TxtReader {
 	return &TxtReader{}
 }
 
-func (txt *TxtReader) Load(path string) error {
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return err
+// foldLine wraps a single line to at most maxWidth terminal display columns,
+// breaking on spaces when possible to match `fold -s` without splitting UTF-8 runes.
+func foldLine(line string, maxWidth int) []string {
+	if strings.TrimSpace(line) == "" {
+		return nil
+	}
+	if maxWidth <= 0 {
+		return []string{line}
 	}
 
-	txt.filePath = path
+	runes := []rune(line)
+	var out []string
+	start := 0
+	width := 0
+	lastSpace := -1
 
-	cmd := exec.Command("fold", "-w", "80", "-s", path)
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return err
-	}
-
-	defer stdout.Close()
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-
-	r := bufio.NewScanner(stdout)
-	r.Split(bufio.ScanRunes)
-	buffer := bytes.NewBuffer(make([]byte, 0))
-
-	for r.Scan() {
-		line := r.Text()
-		if line == "\r" {
+	for i := 0; i < len(runes); i++ {
+		w := runewidth.RuneWidth(runes[i])
+		if width > 0 && width+w > maxWidth {
+			if lastSpace > start && strings.TrimSpace(string(runes[start:lastSpace+1])) != "" {
+				out = append(out, string(runes[start:lastSpace+1]))
+				start = lastSpace + 1
+				i = start - 1
+				width = 0
+				lastSpace = -1
+			} else {
+				if chunk := string(runes[start:i]); strings.TrimSpace(chunk) != "" {
+					out = append(out, chunk)
+				}
+				start = i
+				width = w
+				lastSpace = -1
+				if runes[i] == ' ' {
+					lastSpace = i
+				}
+			}
 			continue
 		}
 
-		if line == "\n" {
-			if buffer.Len() > 0 {
-				if strings.TrimSpace(buffer.String()) != "" {
-					txt.content = append(txt.content, buffer.String())
-					buffer.Reset()
-				} else {
-					buffer.Reset()
-				}
-			}
-		} else {
-			buffer.Write(r.Bytes())
+		width += w
+		if runes[i] == ' ' {
+			lastSpace = i
+		}
+	}
+
+	if start < len(runes) {
+		if chunk := string(runes[start:]); strings.TrimSpace(chunk) != "" {
+			out = append(out, chunk)
+		}
+	}
+
+	return out
+}
+
+func (txt *TxtReader) Load(path string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	txt.filePath = path
+	txt.content = nil
+
+	br := bufio.NewReader(file)
+	for {
+		line, readErr := br.ReadString('\n')
+		if readErr != nil && !errors.Is(readErr, io.EOF) {
+			return readErr
+		}
+
+		cleaned := strings.ReplaceAll(strings.TrimSuffix(line, "\n"), "\r", "")
+		txt.content = append(txt.content, foldLine(cleaned, maxLineWidth)...)
+
+		if errors.Is(readErr, io.EOF) {
+			break
 		}
 	}
 
