@@ -36,14 +36,28 @@ brew install timothyye/tap/glance
 * PDF (计划中)
 * epub (计划中)
 
+## 使用参数
+
+```bash
+glance [flags] <file.txt>
+```
+
+* `-n`, `--lines` 指定同时显示的可见行数（默认 `1` 行）
+* `--encoding` 指定文本编码（默认 `auto`，自动识别 UTF-8 / UTF-16 / GB18030 / GBK，支持手动指定 `utf-8`, `gb18030`, `gbk`, `utf-16`）
+
 ## 快捷键说明
 
 * `?` 显示与隐藏帮助菜单
-* `q` 或者 `ctrl+c` 退出程序
-* `j`, `ctrl+n`, `<Space>` 或者 `<Enter>` 显示下一行内容
-* `k` 或者 `ctrl+p` 显示上一行内容
+* `q` 或者 `ctrl+c` 退出程序并保存阅读进度
+* `j`, `ctrl+n`, `<Down>` 或者 `<Enter>` 显示下一行内容
+* `k`, `ctrl+p` 或者 `<Up>` 显示上一行内容
+* `<Space>`, `<PageDown>` 或者 `ctrl+f` 向下翻整屏
+* `<PageUp>` 或者 `ctrl+b` 向上翻整屏
+* `+` / `=` 减小右侧空白边距（正文变宽）并记忆到 `~/.glance/config.json`
+* `-` / `_` 增大右侧空白边距（正文变窄，最少保留 1 个汉字宽度）并记忆到 `~/.glance/config.json`
+* `t` 开启或暂停自动定时翻页
 * `p` 显示与隐藏当前阅读进度
-* `b` Boss Key，隐藏当前内容并显示伪装Shell提示符
+* `b` Boss Key，隐藏当前内容并锁定伪装 Shell 提示符（再次按 `b` 恢复）
 * `f` 显示与隐藏边框
 * `c` 切换显示字体颜色
 
